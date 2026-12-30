@@ -206,6 +206,14 @@ Chrome mode sends rendered candidate rows to the local server. Run only trusted 
 
 The worker retries analysis failures on later scans. A failed or interrupted send needs manual verification in Teams. The app avoids automatic retries after claiming a delivery. Removing the account database clears deduplication history and may cause repeat replies. Disable automatic posting before resetting it.
 
+## Local commit protection
+
+Install Gitleaks 8.30 or later (`brew install gitleaks` on macOS). Create the file printed by `git rev-parse --git-path private-patterns` inside Git's private directory. Add one case-insensitive Python regular expression per line for private names, domains, project keys and identifiers. Lines beginning with `#` are comments. Keep this file local.
+
+In each clone, check for existing hooks before enabling the repository hook with `git config --local core.hooksPath .githooks`. Run `git hook run pre-commit` to check the current index. The hook checks Git identities, staged paths and full staged files. It also checks for copied local credentials and runs Gitleaks offline. Use `git diff --cached --name-only --no-renames --diff-filter=ACMT` to identify a reported file by its position, starting at one.
+
+Missing rules, scanner failures, private files, binary or non-UTF-8 content and submodules block the check. Review the staged diff as well. Local hooks can be bypassed and do not scan commit messages or past commits.
+
 ## Development
 
 ```sh
