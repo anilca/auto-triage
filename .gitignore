@@ -1,0 +1,17 @@
+.venv/
+.env*
+.local/
+__pycache__/
+*.sqlite*
+.ruff_cache/
+*.py[cod]
+*.log
+.DS_Store
+*.plist
+*.key
+*.pem
+*.p12
+config.toml
+local.js
+.pytest_cache/
+.coverage

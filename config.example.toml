@@ -1,0 +1,91 @@
+# Copy to .local/config.toml and set chrome_profile to your Teams display name.
+# The Chrome + Codex CLI setup uses existing sessions and needs no .env file.
+provider = "codex"
+chrome_profile = ""
+# codex_model = "gpt-6.2-sol"
+# codex_reasoning_effort = "high" # Saved dashboard settings take precedence.
+repos = [] # Trusted Git repositories, e.g. ["~/code/orders-api"]
+
+# Chrome delivery and monitoring
+approval_only = true # Require a separate confirmation for each Teams reply.
+draft_only = false # Set true to disable all delivery, including approved replies.
+auto_reply = false
+watch_mentions = true # English Teams Web. Opens a dedicated background tab.
+lookback_hours = 12
+# mentions_since_ms = 0 # Optional Unix millisecond cutoff
+desktop_notifications = false # macOS only
+deep_analysis = false # Optional Datadog diagnostics for local alerts
+
+# Optional alternatives. Set provider above to "openai" for the Responses API.
+# model = "gpt-4.1-mini" # Responses API only
+# tenant = "your-tenant-id" # Required for Graph. Changing this changes the Chrome inbox.
+# interval = 120 # Graph only
+# chat_limit = 30 # Graph only
+
+# Optional question research
+# confluence_mcp = "atlassian" # Optional read-only Confluence connector
+# confluence_base_url = "https://example.atlassian.net/wiki"
+# confluence_spaces = ["ENG"] # Required allowlist of space keys
+# jira_mcp = "atlassian" # Optional Codex stdio connector for questions
+# jira_project = "EXAMPLE" # Required when jira_mcp is enabled
+# question_environments = { dev=["dev"], test=["test"], staging=["stg"], production=["prod"] }
+# jira_linked_projects = ["PARTNER"] # Exact keys only, including conversation context
+# question_sources = [
+#   {path="~/code/scheduler", branch="test", keywords=["booking", "scheduler"]},
+#   {path="~/code/orders-api", branch="main", keywords=["order", "orders-api"]},
+#   {path="~/code/orders-ui", branch="main", keywords=["order", "orders-ui"], public_urls=[{file="app/.env.production", key="PUBLIC_ORDERS_URL", keywords=["order"]}]}
+# ]
+
+# Optional channels. A personal Mentions watcher does not need a channel list.
+# [[channels]]
+# name = "Alerts"
+# team = "your-team-id"
+# id = "your-channel-id"
+# alerts = true
+# chrome_senders = [] # Trusted Chrome bot IDs for automatic rules only
+# senders = [] # Trusted Graph sender IDs for automatic rules only
+
+# [[channels]]
+# name = "Engineering"
+# team = "your-team-id"
+# id = "another-channel-id"
+
+# [[services]]
+# name = "checkout"
+# keywords = ["checkout", "cart-api"]
+# datadog_mcp = "datadog-eu" # Name of an existing Codex OAuth connector
+# question_scope = "service:checkout" # Fixed service filter for question log searches
+# question_default_scope = "service:checkout env:prod" # When no environment is mentioned
+# datadog_query = "service:checkout env:prod status:error"
+# trace_site = "datadoghq.eu" # Optional dashboard links for reviewed traces
+# span_query = "service:checkout env:prod status:error"
+# event_queries = ["checkout env:prod", "payment-api env:prod"]
+# gateway_query = "service:traefik @ServiceName:payment-* @DownstreamStatus:>=500"
+# replica_scope = "horizontalpodautoscaler:payment-api,env:prod"
+# sources = [{repo="checkout", terms=["SubmitOrder", "PaymentClient"], paths=["*.py"]}]
+#
+# [services.service_bus]
+# topic = "orders"
+# subscription = "checkout"
+# targets = [
+#   {namespace="orders-prod", account="production-subscription"},
+#   {namespace="orders-test", account="test-subscription"}
+# ]
+# failure_query = 'service:checkout status:error "Error processing message"'
+# client_query = "service:checkout status:error @Client:*"
+#
+# Optional automatic rule for this service. Disabled in both local review modes.
+# [[services.rules]]
+# alert = "Checkout write failed"
+# signature = "Database rejected write: disk full"
+# correlation = 'requestId=([a-zA-Z0-9-]{12,64})'
+# reply = "The database rejected the write because it ran out of disk space."
+
+# Optional HTTP integrations for questions and rule-based alerts.
+# [[services]]
+# name = "inventory"
+# keywords = ["inventory"]
+# datadog_site = "datadoghq.eu" # REST only. Omit datadog_mcp.
+# datadog_query = "service:inventory env:prod status:error"
+# app_id = "application-insights-app-id" # Can also be used without Datadog.
+# role = "inventory"

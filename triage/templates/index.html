@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ current }} · auto triage</title>
+<link rel="icon" href="/static/mark.svg">
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/{{ 'settings' if current == 'Settings' else 'inbox' }}.js"></script>
+</head>
+{% set paths = {
+  "Questions": "M21 11a8 8 0 0 1-8 8H9l-6 3 1.6-5.8A8 8 0 0 1 11 3h2a8 8 0 0 1 8 8ZM8 10h8m-8 4h5",
+  "Alerts": "M18 10a6 6 0 0 0-12 0c0 5-2 5-2 7h16c0-2-2-2-2-7ZM10 20q2 2 4 0M12 2v2",
+  "History": "M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2",
+  "Settings": "M4 7h5m4 0h7M4 17h10m4 0h2M9 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0m5 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+  "refresh": "M20 11a8 8 0 1 0-2 6M20 5v6h-6",
+  "out": "M6 18 18 6M7 6h11v11",
+  "shield": "M12 3 4 6v5q0 6 8 10 8-4 8-10V6ZM9 12l2 2 4-5",
+  "send": "M3 4 21 12 3 20l2-8zm2 8h16",
+  "find": "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
+  "copy": "M9 9h11v12H9zM5 15H3V3h11v2",
+  "back": "M21 12H3m8-8-8 8 8 8",
+  "docs": "M8 3h12v14H8zM4 7v14h12M11 7h6m-6 4h4"
+} %}
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ paths[name] }}"/></svg>
+{%- endmacro %}
+{% macro evidence_line(log) -%}
+<code>{{ log }}{% set page = log|page_url %}{% if page %} <a href="{{ page }}" target="_blank" rel="noopener noreferrer">Open in Confluence {{ icon('out') }}</a>{% endif %}</code>
+{%- endmacro %}
+<body data-questions="{{ questions }}">
+<header>
+<a class="brand" href="/"><img src="/static/mark.svg" width="32" height="32" alt="">auto triage</a>
+<nav aria-label="Inbox">
+{% for tab, rows in tabs.items() %}<a {% if tab==current %}aria-current="page"{% endif %} href="/?tab={{ tab }}">{{ icon(tab) }}{{ tab }} <i>{{ rows|length }}</i></a>{% endfor %}
+{% if options %}<a {% if current=='Settings' %}aria-current="page"{% endif %} href="/?tab=Settings">{{ icon("Settings") }}Settings</a>{% endif %}
+</nav>
+<div class="sync"><small id="health">{{ health }}</small><a class="refresh" href="{{ request.full_path }}" aria-label="Refresh">{{ icon("refresh") }}</a>
+{% if demo %}<em>Demo mode</em>{% endif %}</div>
+</header>
+<main>
+{% if current == 'Settings' %}
+<article class="settings">
+<form action="/settings" method="post">
+<input type="hidden" name="token" value="{{ token }}">
+<section>
+<h1>Settings</h1><h2>Codex CLI</h2>
+<p>Changes apply to new analyses and regenerated replies. Existing drafts stay unchanged.</p>
+{% set active = models.get(options.codex_model) %}
+{% if models %}
+<label for="model">Model</label>
+<select id="model" name="codex_model" required>
+{% if not active %}<option selected disabled value="">Choose a model</option>{% endif %}
+{% for model, spec in models.items() %}
+<option value="{{ model }}" {{ 'selected' if model == options.codex_model }} data-efforts="{{ spec.efforts|join(',') }}" data-default="{{ spec.default }}">{{ model }}</option>
+{% endfor %}
+</select>
+<small>{{ models|length }} {{ "model" if models|length==1 else "models" }} from your current Codex CLI session · <a href="/?tab=Settings">Refresh list</a></small>
+<label for="effort">Reasoning effort</label>
+<select id="effort" name="codex_reasoning_effort" required>
+{% if not active or options.codex_reasoning_effort not in active.efforts %}<option selected disabled value="">Choose a level</option>{% endif %}
+{% for effort in active.efforts if active %}<option value="{{ effort }}" {{ 'selected' if effort == options.codex_reasoning_effort }}>{{ 'Extra high' if effort == 'xhigh' else effort|capitalize }}</option>{% endfor %}
+</select>
+<small>Higher effort can take longer and use more of your allowance.</small>
+{% if not active or options.codex_reasoning_effort not in active.efforts %}<p role="alert">Your saved combination is no longer listed. Choose an available model and level.</p>{% endif %}
+{% else %}
+<p role="alert">Could not load models. Check your Codex CLI ChatGPT login and <a href="/?tab=Settings">retry</a>.</p>
+{% endif %}
+</section>
+<footer><span role="status">{{ 'Saved for this inbox' if request.args.get('saved') == '1' else 'Current' }} · {{ options.codex_model }} · {{ options.codex_reasoning_effort }}</span><button class="primary" {{ 'disabled' if not models }}>Save settings</button></footer>
+</form>
+</article>
+{% elif s %}
+<div class="layout {{ 'detail' if request.args.get('id') }}">
+<aside class="queue" aria-label="{{ current }}">
+<div class="queue-top"><h1>{{ current }}</h1>
+<label class="filter">{{ icon("find") }}<input type="search" id="filter" aria-label="Search {{ current|lower }}" placeholder="Search {{ current|lower }}" autocomplete="off"></label>
+</div>
+<div class="items">
+{% for item in items %}
+<a href="/?tab={{ current }}&id={{ item.id }}" class="item" {% if item.id==s.id %}aria-current="true"{% endif %}>
+<div><strong>{{ item.author }}</strong><small>{{ item.date }}</small></div>
+<p>{{ item.body }}</p><div class="meta"><span>{{ item.channel }}</span>
+{% if item.status == 'analyzing' %}<em>Analyzing</em>{% elif item.status == 'local_draft' %}<em>Local draft</em>{% elif item.status == 'recovered' %}<em class="ok">Recovered</em>{% endif %}
+{% if item.status in ['error','check','sending'] %}<em>{{ item.status }}</em>{% endif %}
+</div></a>
+{% endfor %}
+<p id="no-results" hidden>No matches. Try a different search.</p>
+</div>
+<div class="policy">{{ icon("shield") }}{% if approval_only %}Manual approval required · Auto-send off{% elif draft_only %}Draft only · Sending disabled{% else %}Alert replies {{ 'on' if auto else 'off' }}{% endif %}</div>
+</aside>
+<article class="reader" aria-label="Message and reply">
+<a class="back" href="/?tab={{ current }}">{{ icon("back") }}All {{ current|lower }}</a>
+<section class="original">
+<div class="person"><b>{{ s.author[:1] }}</b><div><strong>{{ s.author }}</strong><br><span>{{ s.channel }} · {{ s.date }}</span></div>
+{% if s.url %}<a target="_blank" rel="noopener noreferrer" href="{{ s.url }}">Open in Teams {{ icon('out') }}</a>{% endif %}</div>
+{% if s.kind == 'alert' and s.sender %}<details><summary>Sender ID</summary><code>{{ s.sender }}</code></details>{% endif %}
+{% if s.related %}<p><a href="/?tab={{ 'History' if s.related.status in ['sent','dismissed'] else 'Alerts' }}&amp;id={{ s.related.id }}">{{ s.relation }} #{{ s.related.id }} · {{ s.related.date }} {{ icon('out') }}</a></p>{% endif %}
+{% if s.kind=='alert' and s.body.splitlines()|length > 1 %}
+<details class="alert-body"><summary>{{ s.body.splitlines()[0] }}</summary><p class="source-body">{{ s.body.splitlines()[1:]|join('\n') }}</p></details>
+{% else %}<p class="message">{{ s.body }}</p>{% endif %}
+{% if s.kind == 'question' %}
+<details id="conversation"><summary>Conversation Context</summary>
+<p class="source-body">{{ s.context or 'No related messages were available.' }}</p></details>
+{% elif s.context %}<blockquote>{{ s.context }}</blockquote>{% endif %}
+</section>
+{% if s.status == 'analyzing' %}
+<section class="reply" role="status" aria-live="polite">
+<strong>Analyzing</strong>
+<p class="reason">Checking the conversation and available evidence. This page will update automatically.</p>
+</section>
+{% else %}
+<form method="post" action="/review/{{ s.id }}">
+<input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="version" value="{{ s.version }}"><input type="hidden" name="tab" value="{{ current }}">
+<section class="reply">
+{% if s.status == 'recovered' %}<strong>Recovery assessment</strong>
+{% else %}
+<div class="reply-heading"><label for="draft">{{ {'review':'Draft reply','sent':'Sent reply','sending':'Check delivery in Teams','local_draft':'Draft reply','held':'Reply withheld','error':'Analysis failed','check':'Check delivery in Teams','dismissed':'Dismissed'}.get(s.status,'Processing') }}</label>
+{% set editable = approval_only and s.status in ['local_draft','review'] %}
+{% if editable %}<small>Awaiting approval</small>{% elif s.status=='local_draft' %}<small>Local only · Not sent</small>{% elif s.status=='review' %}<small>Editable</small>{% endif %}
+{% if s.status in ['review','local_draft'] %}<button type="button" id="copy">{{ icon("copy") }}Copy</button>
+{% if editable %}
+<button type="button" id="edit" data-url="/draft/{{ s.id }}" data-revision="{{ revision }}">Edit</button>
+<button type="button" id="cancel-edit" hidden>Cancel edit</button>
+{% endif %}
+{% endif %}</div>
+{% if editable %}<textarea id="draft" name="draft" maxlength="1000" rows="5" readonly>{{ s.draft }}</textarea>
+{% elif s.status=='review' %}<textarea id="draft" name="draft" required maxlength="1000" rows="5">{{ s.draft }}</textarea>
+{% elif s.draft %}<p id="draft">{{ s.draft }}</p>{% endif %}
+{% if s.status in ['review','local_draft'] %}
+<div class="draft-actions">
+{% if can_rewrite and s.draft %}
+<input id="feedback" aria-label="Optional rewrite instructions" maxlength="300" placeholder="Rewrite instructions (optional)" type="text">
+<button type="button" id="rewrite" data-url="/rewrite/{{ s.id }}" data-revision="{{ revision }}">Regenerate</button>
+{% endif %}
+{% if editable and destination %}
+<button type="button" id="approve" class="primary">{{ icon("send") }}Approve &amp; Send</button>
+{% endif %}
+</div>
+{% if editable and destination %}
+{% if not approval_connected %}<p class="reason">Approval bridge offline. Reload auto triage in Chrome Extensions, refresh Teams and refresh this inbox before sending.</p>{% endif %}
+<dialog id="confirmation" aria-labelledby="confirm-title">
+<h2 id="confirm-title">Send this reply to Teams?</h2>
+<strong>{{ s.channel }} · {{ s.author }}</strong>
+<p>{{ 'Message in this chat' if destination.chat else 'Reply in this channel thread' }} · {{ s.date }}</p>
+<blockquote>{{ s.body[:240] }}</blockquote>
+<p id="preview"></p>
+<div><button type="button" id="cancel-send" autofocus>Cancel</button>
+<button type="button" class="primary" id="confirm-send">Send to Teams</button></div>
+</dialog>
+{% endif %}
+<output id="draft-status" role="status"></output>
+{% endif %}
+{% endif %}
+{% if s.status in ['sending','check'] and approval_only %}<p role="alert">Check the conversation in Teams before taking any further action. auto triage will not retry.</p>{% endif %}
+{% if s.suggestion %}
+<aside class="suggestion">
+<strong>New suggestion · {{ s.suggestion.date }}</strong>
+<p id="suggestion">{{ s.suggestion.draft }}</p>
+<button type="button" id="copy-suggestion">Copy suggestion</button>
+<small>Only the draft above can be sent.</small>
+<p class="reason">{{ s.suggestion.reason }}</p>
+<details><summary>New evidence ({{ s.suggestion.logs|length }})</summary>
+{% for log in s.suggestion.logs %}{{ evidence_line(log) }}{% endfor %}</details>
+</aside>
+{% endif %}
+<div class="analysis-title">
+{% if s.status=="local_draft" %}<strong>Assessment</strong>{% endif %}
+{% if can_rewrite and s.draft %}{% if s.kind == 'question' and s.status == 'local_draft' %}
+<button type="button" id="investigate" data-url="/investigate/{{ s.id }}">Investigate again</button>
+{% endif %}
+{% endif %}</div>
+{% if s.reason %}<p class="reason">{{ s.reason }}</p>{% endif %}
+{% if s.status in ['local_draft','recovered'] %}<small>Analyzed {{ s.analyzed }}</small>{% endif %}
+<details class="evidence"><summary>{{ icon("docs") }}Evidence ({{ s.logs|length }})</summary>
+{% if s.traces %}<nav class="traces">{% for url in s.traces %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">Trace {{ loop.index }} {{ icon('out') }}</a>{% endfor %}</nav>{% endif %}
+{% for log in s.logs if log not in s.traces|default([]) and log not in s.earlier|default([]) %}{{ evidence_line(log) }}{% else %}<span>No supporting snippets found.</span>{% endfor %}
+{% if s.earlier %}
+<details><summary>Evidence from the original alert</summary>
+{% for log in s.earlier %}{{ evidence_line(log) }}{% endfor %}
+</details>{% endif %}
+</details>
+</section>
+{% if s.status in ['review','held','error','check','local_draft','recovered'] %}
+<footer><button name="action" value="dismiss" formnovalidate>Dismiss</button>
+{% if s.status=='review' and not draft_only %}<button class="primary" name="action" value="send">{{ 'Simulate approval' if demo else 'Approve & send' }}</button>{% endif %}</footer>
+{% endif %}
+</form>
+{% endif %}
+</article></div>
+{% elif chrome and health.startswith("Waiting") %}
+<article class="empty"><strong>Connect your open Teams tabs</strong>
+<p>Open <code>chrome://extensions</code> in Chrome. Enable Developer mode, select Load unpacked and choose <code>.local/relay-chrome</code> inside the project.</p>
+<p>Refresh your Teams tabs, then refresh this inbox. Keep each conversation you want to monitor open.</p></article>
+{% else %}<article class="empty">No items in {{ current|lower }}.</article>{% endif %}
+{% if demo %}<p class="note">Sample messages only. Approvals stay on this device.</p>{% endif %}
+</main>
+</body></html>

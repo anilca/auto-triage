@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "auto triage for Teams Web",
+  "description": "Review messages from your open Teams conversations in a local inbox.",
+  "version": "0.5.1",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*", "https://teams.cloud.microsoft/*"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_title": "Open auto triage inbox"},
+  "content_scripts": [{
+    "matches": ["https://teams.cloud.microsoft/*"],
+    "js": ["mentions.js", "teams.js"]
+  }]
+}
